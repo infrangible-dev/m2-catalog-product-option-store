@@ -1,11 +1,17 @@
 {
     "name": "infrangible/m2-catalog-product-option-store",
-    "description": "Infrangible Magento 2 Catalog Product Option Store",
+    "description": "Lets you enable or disable each custom option per store view, so a product can offer different options in different stores or languages.",
     "type": "magento2-module",
     "version": "1.0.1",
     "license": "MIT",
     "keywords": [
-        "Magento"
+        "Magento",
+        "Magento 2",
+        "Adobe Commerce",
+        "Product options",
+        "custom options per store view",
+        "enable options per store",
+        "store-specific custom options"
     ],
     "homepage": "https://github.com/infrangible-dev/m2-catalog-product-option-store",
     "authors": [
