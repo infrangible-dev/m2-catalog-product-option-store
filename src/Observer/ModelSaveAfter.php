@@ -1,99 +1,54 @@
-<?php /** @noinspection PhpDeprecationInspection */
+<?php
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductOptionStore\Observer;
 
-use FeWeDev\Base\Arrays;
-use Infrangible\Core\Helper\Database;
+use FeWeDev\Base\Variables;
+use Infrangible\CatalogProductOptionStore\Model\EnabledSetting;
 use Magento\Catalog\Model\Product\Option;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
+use Magento\Store\Model\Store;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2025 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Saves the setting "Enabled" with the option of a product.
  */
 class ModelSaveAfter implements ObserverInterface
 {
-    /** @var Database */
-    protected $databaseHelper;
-
-    /** @var Arrays */
-    protected $arrays;
-
-    public function __construct(Database $databaseHelper, Arrays $arrays)
+    /**
+     * @param EnabledSetting $enabledSetting
+     * @param Variables $variables
+     */
+    public function __construct(protected EnabledSetting $enabledSetting, protected Variables $variables)
     {
-        $this->databaseHelper = $databaseHelper;
-        $this->arrays = $arrays;
     }
 
     /**
-     * @throws \Exception
+     * Saves the setting for the store view, if the option has one: other code can save options without it.
+     *
+     * @param Observer $observer
+     *
+     * @return void
      */
     public function execute(Observer $observer): void
     {
-        $object = $observer->getData('object');
+        $option = $observer->getData('object');
 
-        if ($object instanceof Option) {
-            $optionId = $object->getData('option_id');
-            $storeId = $object->getData('store_id');
-            $enabled = $object->getData('enabled');
-
-            $dbAdapter = $object->getResource()->getConnection();
-
-            $tableName = $dbAdapter->getTableName('catalog_product_option_enabled');
-
-            $query = $this->databaseHelper->select(
-                $tableName,
-                ['id', 'enabled']
-            );
-
-            $query->where(
-                'option_id = ?',
-                $optionId
-            );
-
-            $query->where(
-                'store_id  = ?',
-                $storeId
-            );
-
-            $queryResult = $this->databaseHelper->fetchRow(
-                $query,
-                $dbAdapter
-            );
-
-            if ($queryResult === null) {
-                $this->databaseHelper->createTableData(
-                    $dbAdapter,
-                    $tableName,
-                    ['option_id' => $optionId, 'store_id' => $storeId, 'enabled' => $enabled]
-                );
-            } else {
-                $currentValue = $this->arrays->getValue(
-                    $queryResult,
-                    'enabled'
-                );
-
-                if ($currentValue != $enabled) {
-                    $id = $this->arrays->getValue(
-                        $queryResult,
-                        'id'
-                    );
-
-                    $this->databaseHelper->updateTableData(
-                        $dbAdapter,
-                        $tableName,
-                        ['enabled' => $enabled],
-                        sprintf(
-                            'id = %d',
-                            $id
-                        )
-                    );
-                }
-            }
+        if (! $option instanceof Option || $this->variables->isEmpty($option->getData('enabled'))) {
+            return;
         }
+
+        $this->enabledSetting->save(
+            $this->variables->intValue($option->getId()),
+            $this->variables->intValue($option->getData('store_id') ?? Store::DEFAULT_STORE_ID),
+            (bool)$option->getData('enabled')
+        );
     }
 }

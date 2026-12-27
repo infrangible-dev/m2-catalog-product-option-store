@@ -2,21 +2,31 @@
 
 declare(strict_types=1);
 
-namespace Infrangible\CatalogProductOptionStore\Plugin\Catalog\Block\Product;
-
 /**
  * @author      Andreas Knollmann
- * @copyright   2014-2025 Softwareentwicklung Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
  * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
+namespace Infrangible\CatalogProductOptionStore\Plugin\Catalog\Block\Product;
+
+use Magento\Catalog\Block\Product\View as ProductView;
+
+/**
+ * Hides the block of the options if all options of the product are disabled for the store view.
  */
 class View
 {
-    public function afterHasOptions(\Magento\Catalog\Block\Product\View $subject, bool $result): bool
+    /**
+     * Checks if there is an option left.
+     *
+     * @param ProductView $subject
+     * @param bool $result
+     *
+     * @return bool
+     */
+    public function afterHasOptions(ProductView $subject, $result): bool
     {
-        if ($result) {
-            $result = count($subject->getProduct()->getOptions()) > 0;
-        }
-
-        return $result;
+        return $result && count($subject->getProduct()->getOptions() ?? []) > 0;
     }
 }

@@ -2,99 +2,106 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductOptionStore\Helper;
 
+use FeWeDev\Base\Variables;
+use Infrangible\CatalogProductOptionStore\Model\EnabledSetting;
 use Magento\Catalog\Model\ResourceModel\Product\Option\Collection;
 use Magento\Store\Model\Store;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2025 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Adds the setting "Enabled" to collections of options.
  */
 class Data
 {
-    public function addEnabledToResult(Collection $collection, $storeId): void
+    /**
+     * @param Variables $variables
+     */
+    public function __construct(protected Variables $variables)
+    {
+    }
+
+    /**
+     * Adds the setting for the store view as "enabled"; it is null if there is none.
+     *
+     * @param Collection $collection
+     * @param int|string $storeId
+     *
+     * @return void
+     */
+    public function addEnabledToResult(Collection $collection, int|string $storeId): void
     {
         if ($collection->isLoaded() || $collection->hasFlag('enabled')) {
             return;
         }
 
-        $dbAdapter = $collection->getConnection();
+        $tables = [
+            'default' => Store::DEFAULT_STORE_ID,
+            'store'   => $this->variables->intValue($storeId)
+        ];
 
-        $tableName = $dbAdapter->getTableName('catalog_product_option_enabled');
+        foreach ($tables as $prefix => $tableStoreId) {
+            $alias = $prefix . '_option_enabled';
 
-        $enabledExpr = $dbAdapter->getCheckSql(
-            'store_option_enabled.enabled IS NULL',
-            'default_option_enabled.enabled',
-            'store_option_enabled.enabled'
-        );
+            $collection->getSelect()->joinLeft(
+                [$alias => $collection->getTable(EnabledSetting::TABLE_NAME)],
+                sprintf(
+                    '%s.option_id = main_table.option_id AND %s.store_id = %d',
+                    $alias,
+                    $alias,
+                    $tableStoreId
+                ),
+                [$prefix . '_enabled' => 'enabled']
+            );
+        }
 
-        $select = $collection->getSelect();
+        $collection->getSelect()->columns(['enabled' => $this->getEnabledExpression($collection)]);
 
-        $select->joinLeft(
-            ['default_option_enabled' => $tableName],
-            sprintf(
-                'default_option_enabled.option_id = main_table.option_id AND %s',
-                $dbAdapter->quoteInto(
-                    'default_option_enabled.store_id = ?',
-                    Store::DEFAULT_STORE_ID
-                )
-            ),
-            ['default_enabled' => 'enabled']
-        );
-
-        $select->joinLeft(
-            ['store_option_enabled' => $tableName],
-            sprintf(
-                'store_option_enabled.option_id = main_table.option_id AND %s',
-                $dbAdapter->quoteInto(
-                    'store_option_enabled.store_id = ?',
-                    $storeId
-                )
-            ),
-            ['store_enabled' => 'enabled', 'enabled' => $enabledExpr]
-        );
-
-        $collection->setFlag(
-            'enabled',
-            true
-        );
+        $collection->setFlag('enabled', true);
     }
 
-    public function addEnabledFilterToResult(Collection $collection, $storeId): void
+    /**
+     * Removes the options that are disabled for the store view.
+     *
+     * @param Collection $collection
+     * @param int|string $storeId
+     *
+     * @return void
+     */
+    public function addEnabledFilterToResult(Collection $collection, int|string $storeId): void
     {
         if ($collection->isLoaded() || $collection->hasFlag('enabled_filter')) {
             return;
         }
 
-        $this->addEnabledToResult(
-            $collection,
-            $storeId
-        );
+        $this->addEnabledToResult($collection, $storeId);
 
-        $dbAdapter = $collection->getConnection();
-
-        $enabledExpr = $dbAdapter->getCheckSql(
-            'store_option_enabled.enabled IS NULL',
-            'default_option_enabled.enabled',
-            'store_option_enabled.enabled'
-        );
-
-        $select = $collection->getSelect();
-
-        $select->where(
-            sprintf(
-                '(%s = ?) OR (%s IS NULL)',
-                $enabledExpr,
-                $enabledExpr
-            ),
+        $collection->getSelect()->where(
+            sprintf('COALESCE(%s, 1) = ?', $this->getEnabledExpression($collection)),
             1
         );
 
-        $collection->setFlag(
-            'enabled_filter',
-            true
+        $collection->setFlag('enabled_filter', true);
+    }
+
+    /**
+     * Returns the setting of the store view or the default one.
+     *
+     * @param Collection $collection
+     *
+     * @return string
+     */
+    private function getEnabledExpression(Collection $collection): string
+    {
+        return (string)$collection->getConnection()->getIfNullSql(
+            'store_option_enabled.enabled',
+            'default_option_enabled.enabled'
         );
     }
 }
