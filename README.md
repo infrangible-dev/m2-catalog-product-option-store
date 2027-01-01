@@ -26,6 +26,10 @@ Open a product in the admin, choose the store view and change **Enabled** in the
 
 The setting itself can only be changed in the admin.
 
+## Hyvä
+
+The module works with Luma and with the Hyvä theme; no companion module is needed.
+
 ## Requirements
 
 - Magento Open Source or Adobe Commerce 2.4.6 or newer
